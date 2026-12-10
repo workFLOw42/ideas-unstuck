@@ -1,0 +1,67 @@
+# Ideas, Unstuck · Part 4 — "Then I roll ahead of time. The next episode is always ready."
+#
+# A SCRIPT (Settings → Automations & scenes → Scripts → ⋮ → Edit in YAML).
+# It rolls the dice for ONE series and parks the result in a text helper.
+# The chip automation (chip_plays_random_episode.yaml) plays what is parked there — instantly —
+# and then calls this script again, so the next episode is already waiting.
+#
+# Lessons from the real setup:
+#
+# 1) Rolling the dice means asking the music service twice: "how many albums does this series have?"
+#    and then "give me album number N". That takes a moment. Do it in the background, AFTER the
+#    music started — never while a kid is waiting in front of the speaker.
+# 2) mode: parallel — several series can roll at the same time (e.g. after a restart).
+# 3) If the service answers with nothing, keep the old value. An old episode is better than silence.
+#
+# Needs the SpotifyPlus integration (HACS): https://github.com/thlucas1/homeassistantcomponent_spotifyplus
+#
+# PLACEHOLDERS — replace them (including the brackets):
+#   [spotifyplus_player]   your SpotifyPlus media player                 (media_player.)
+#   [market]               your country code                             (e.g. DE, US, GB)
+#
+alias: "Pick the next random episode"
+description: "Rolls the dice for one series and parks the album URI in a text helper."
+mode: parallel
+max: 10
+fields:
+  artist_id:
+    name: Series (Spotify artist ID)
+    required: true
+  target_helper:
+    name: Text helper that holds the next episode
+    required: true
+
+sequence:
+  # 1) how many episodes are there?
+  - action: spotifyplus.get_artist_albums
+    data:
+      entity_id: media_player.[spotifyplus_player]
+      artist_id: "{{ artist_id }}"
+      limit: 1
+      market: "[market]"
+    response_variable: count_response
+  # 2) roll the dice
+  - variables:
+      total: "{{ count_response.get('result', {}).get('total', 0) | int }}"
+      pick: "{{ range(0, total) | random if total > 0 else 0 }}"
+  # 3) fetch exactly that one
+  - action: spotifyplus.get_artist_albums
+    data:
+      entity_id: media_player.[spotifyplus_player]
+      artist_id: "{{ artist_id }}"
+      limit: 1
+      offset: "{{ pick }}"
+      market: "[market]"
+    response_variable: album_response
+  - variables:
+      items: "{{ album_response.get('result', {}).get('items', []) }}"
+  # 4) park it — only if we really got one
+  - if:
+      - condition: template
+        value_template: "{{ items | length > 0 }}"
+    then:
+      - action: input_text.set_value
+        target:
+          entity_id: "{{ target_helper }}"
+        data:
+          value: "{{ items[0].uri }}"

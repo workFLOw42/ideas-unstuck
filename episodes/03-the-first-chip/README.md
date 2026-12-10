@@ -2,6 +2,8 @@
 
 > *"Every thing can be a story figure."*
 
+▶️ **Watch:** [Part 3 on YouTube](https://youtube.com/shorts/hseemcjmRNk)
+
 My son wanted his own music and audiobooks — no phone, no tablet, no pricey music box with figures that
 cost extra every time. But the **speakers** and the **music subscription** were already there.
 
@@ -63,4 +65,4 @@ He loved it. For a while. Then every new album meant a new chip — fifty albums
 There had to be a lazier way …
 
 ---
-← [Part 2](../02-one-system-instead-of-five-apps/) · Next: Part 4 — The randomizer *(coming soon)*
+← [Part 2](../02-one-system-instead-of-five-apps/) · Next: [Part 4 — The randomizer](../04-the-randomizer/)

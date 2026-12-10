@@ -1,0 +1,100 @@
+# Ideas, Unstuck · Part 4 — "One chip, a whole world. He picks the series. Chance picks the episode."
+#
+# Builds on Part 3 (chip_plays_playlist.yaml). The difference: a chip no longer stands for ONE album,
+# but for a whole SERIES. Fifty albums? Still one chip.
+#
+# How it works:
+#   chip scanned → look it up → is it an album?  → play it (like Part 3)
+#                             → is it a series?  → play the episode that is already parked in its helper
+#                                                  → then roll the dice for the next one (in the background)
+#
+# Lessons from the real setup:
+#
+# 1) Pick ahead of time. Picking at the moment of the scan means two calls to the music service —
+#    the kid stands there and waits. With the parked episode, the music starts right away.
+# 2) script.turn_on instead of calling the script directly: the automation doesn't wait for the dice.
+# 3) Helper still empty (very first scan)? Then roll once now and wait for it — only that one time.
+# 4) Unknown chip → log it, don't guess (same as Part 3).
+#
+# PLACEHOLDERS — replace them (including the brackets):
+#   [reader_name_01] …     the reader's friendly_name from its ESPHome config   (e.g. Kids_TagReader)
+#   [speaker_01] …         the speaker in the same room                         (media_player.)
+#   [tag_id_01] …          the chip's tag ID                                    (Settings → Tags)
+#   [album_uri_01] …       a single album, like in Part 3
+#   [series_artist_id_01]  the Spotify artist ID of a series                    (from the artist's share link)
+#   [next_episode_01]      one text helper per series, max. 255 characters      (Settings → Helpers → Text)
+#
+# Needs: pick_next_episode.yaml as a script with the ID  script.pick_next_episode
+#
+alias: "Chip on the reader – album or random episode"
+description: "Album chips play their album. Series chips play a random episode – picked ahead of time."
+mode: queued
+
+triggers:
+  - trigger: event
+    event_type: tag_scanned
+
+variables:
+  readers:
+    "[reader_name_01]": media_player.[speaker_01]
+    "[reader_name_02]": media_player.[speaker_02]
+  # one line per chip — either an album, or a whole series
+  chips:
+    "[tag_id_01]": { uri: "[album_uri_01]" }                                                       # one album
+    "[tag_id_02]": { series: "[series_artist_id_01]", next: "input_text.[next_episode_01]" }       # a whole world
+    "[tag_id_03]": { series: "[series_artist_id_02]", next: "input_text.[next_episode_02]" }       # another one
+  reader: "{{ device_attr(trigger.event.data.device_id | default(''), 'name') }}"
+  tag: "{{ trigger.event.data.tag_id | default('') }}"
+  chip: "{{ chips.get(tag, {}) }}"
+
+conditions:
+  - condition: template
+    value_template: "{{ reader in readers }}"
+
+actions:
+  - choose:
+      # a) a single album — like Part 3
+      - conditions:
+          - condition: template
+            value_template: "{{ 'uri' in chip }}"
+        sequence:
+          - action: media_player.play_media
+            target:
+              entity_id: "{{ readers[reader] }}"
+            data:
+              media_content_id: "{{ chip.uri }}"
+              media_content_type: album
+
+      # b) a series — play the parked episode, then roll for the next one
+      - conditions:
+          - condition: template
+            value_template: "{{ 'series' in chip }}"
+        sequence:
+          # very first scan: nothing parked yet → roll once and wait
+          - if:
+              - condition: template
+                value_template: "{{ not states(chip.next).startswith('spotify:') }}"
+            then:
+              - action: script.pick_next_episode
+                data:
+                  artist_id: "{{ chip.series }}"
+                  target_helper: "{{ chip.next }}"
+          - action: media_player.play_media
+            target:
+              entity_id: "{{ readers[reader] }}"
+            data:
+              media_content_id: "{{ states(chip.next) }}"
+              media_content_type: album
+          # roll for next time — in the background, the automation doesn't wait
+          - action: script.turn_on
+            target:
+              entity_id: script.pick_next_episode
+            data:
+              variables:
+                artist_id: "{{ chip.series }}"
+                target_helper: "{{ chip.next }}"
+    default:
+      - action: system_log.write
+        data:
+          level: warning
+          message: "Unknown chip {{ tag }} on {{ reader }} – add it to the chip list."
