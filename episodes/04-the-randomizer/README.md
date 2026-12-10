@@ -2,7 +2,7 @@
 
 > *"One chip, a whole world. He picks the series. Chance picks the episode."*
 
-▶️ **Watch:** Part 4 on YouTube *(link follows after the premiere, Thu, Dec 10, 6 pm CET)*
+▶️ **Watch:** [Part 4 on YouTube](https://youtube.com/shorts/hEMkGTqF2ug)
 
 After Part 3, every new album meant a new chip — fifty albums, fifty chips, and new homework for Dad
 every evening. So now **one chip stands for a whole series**. My son decides *where* he wants to go,
