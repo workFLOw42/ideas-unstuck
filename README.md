@@ -32,7 +32,7 @@ that charge when the sun actually hits the window, kids helping to build their o
 | 2 | One system instead of five apps | [▶️ watch](https://youtube.com/shorts/UoeUy4qeo60) | [episodes/02](episodes/02-one-system-instead-of-five-apps/) |
 | 3 | The first chip | [▶️ watch](https://youtube.com/shorts/hseemcjmRNk) | [episodes/03](episodes/03-the-first-chip/) |
 | 4 | The randomizer | [▶️ watch](https://youtube.com/shorts/hEMkGTqF2ug) | [episodes/04](episodes/04-the-randomizer/) |
-| 5 | What should talk to what? | [▶️ watch](https://youtube.com/shorts/RDSFA24Vy8c) | [episodes/05](episodes/05-what-should-talk-to-what/) |
+| 5 | What should talk to what? | [▶️ watch](https://youtube.com/shorts/kW4SJDKNnuY) | [episodes/05](episodes/05-what-should-talk-to-what/) |
 | 6 | Waking up without an alarm | coming Dec 25 | [episodes/06](episodes/06-waking-up-without-an-alarm/) |
 
 New parts every **Thursday, 6 pm CET**.

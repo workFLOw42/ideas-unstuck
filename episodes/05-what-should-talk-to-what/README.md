@@ -2,7 +2,7 @@
 
 > *"The magic isn't the device. It's the connection."*
 
-▶️ **Watch:** [Part 5 on YouTube](https://youtube.com/shorts/RDSFA24Vy8c)
+▶️ **Watch:** [Part 5 on YouTube](https://youtube.com/shorts/kW4SJDKNnuY)
 
 A figure from the shop costs about fifteen euros — for **one** story. A 30-cent NFC sticker plays
 **anything** from the streaming app we already pay for. That's the money part.
