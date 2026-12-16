@@ -33,7 +33,7 @@ that charge when the sun actually hits the window, kids helping to build their o
 | 3 | The first chip | [▶️ watch](https://youtube.com/shorts/hseemcjmRNk) | [episodes/03](episodes/03-the-first-chip/) |
 | 4 | The randomizer | [▶️ watch](https://youtube.com/shorts/hEMkGTqF2ug) | [episodes/04](episodes/04-the-randomizer/) |
 | 5 | What should talk to what? | [▶️ watch](https://youtube.com/shorts/RDSFA24Vy8c) | [episodes/05](episodes/05-what-should-talk-to-what/) |
-| 6 | Waking up without an alarm | coming soon | — |
+| 6 | Waking up without an alarm | coming Dec 25 | [episodes/06](episodes/06-waking-up-without-an-alarm/) |
 
 New parts every **Thursday, 6 pm CET**.
 

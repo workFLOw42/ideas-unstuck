@@ -1,0 +1,74 @@
+# Ideas, Unstuck · Part 6 — "Every morning, the code asks one question first: is it light outside yet?"
+#
+# AUTOMATION "Wake up gently"   (Automations → ⋮ → Edit in YAML)
+# Needs: input_datetime.bedroom_alarm (time only), input_number.sunrise_minutes,
+#        a curtain motor (cover.bedroom_curtain), script.sunrise_lamp (see sunrise_lamp.yaml),
+#        sensor.light_enough_morning (timestamp: when it is light enough outside — ours is
+#        "two thirds of the way through dawn"), binary_sensor.bedroom_awake.
+#
+# Lessons from the real setup:
+#
+# 1) Either/or. Bright outside → the curtain wakes you. Dark outside → the lamp does.
+#    A curtain opening at 6 am in December brings nothing.
+# 2) Decide bright/dark FIRST, awake/asleep SECOND. Awake only changes HOW gently, never WHETHER.
+#    (The first version checked "awake" first — and on dark mornings opened the curtain
+#    instead of switching on the light.)
+# 3) The alarm always fires. No "is it enabled?" switch that someone forgets to turn back on.
+# 4) "No alarm" is its own state, not 00:00 — otherwise the window starts at 23:45 the evening before.
+# 5) Curtain in quiet mode needs a head start: ours opens 3 minutes before the alarm
+#    (a 2.4 m curtain needs 6). Quiet mode itself is a setting of the curtain motor.
+
+alias: Wake up gently
+mode: restart
+triggers:
+  - trigger: template
+    value_template: >
+      {% set alarm = today_at(states('input_datetime.bedroom_alarm')) %}
+      {% set lead = states('input_number.sunrise_minutes') | int(15) %}
+      {{ alarm - timedelta(minutes=lead) <= now() < alarm }}
+conditions:
+  - condition: template
+    value_template: "{{ states('input_datetime.bedroom_alarm')[:8] != '00:00:00' }}"
+actions:
+  - variables:
+      alarm_ts: "{{ as_timestamp(today_at(states('input_datetime.bedroom_alarm'))) }}"
+      light_outside: >
+        {% set t = states('sensor.light_enough_morning') | as_datetime %}
+        {{ t is not none and as_timestamp(t) <= alarm_ts - 180 }}
+  - choose:
+      # BRIGHT: the curtain wakes you
+      - conditions: "{{ light_outside }}"
+        sequence:
+          - wait_template: "{{ as_timestamp(now()) >= alarm_ts - 180 or is_state('binary_sensor.bedroom_awake', 'on') }}"
+          - if:
+              - condition: state
+                entity_id: binary_sensor.bedroom_awake
+                state: "off"
+            then:
+              - action: cover.open_cover          # motor set to quiet mode
+                target: { entity_id: cover.bedroom_curtain }
+            else:
+              # already awake: no slow show, just open at alarm time
+              - wait_template: "{{ as_timestamp(now()) >= alarm_ts }}"
+                timeout: "00:20:00"
+                continue_on_timeout: false
+              - action: cover.open_cover
+                target: { entity_id: cover.bedroom_curtain }
+    # DARK: the lamp wakes you
+    default:
+      - if:
+          - condition: state
+            entity_id: binary_sensor.bedroom_awake
+            state: "off"
+        then:
+          - action: script.turn_on
+            target: { entity_id: script.sunrise_lamp }
+            data: { variables: { lamp: light.bedroom_reading_lamp } }
+        else:
+          # already awake: straight to a calm half light at alarm time
+          - wait_template: "{{ as_timestamp(now()) >= alarm_ts }}"
+            timeout: "00:20:00"
+            continue_on_timeout: false
+          - action: light.turn_on
+            target: { entity_id: light.bedroom_reading_lamp }
+            data: { hs_color: [27, 35], brightness_pct: 50, transition: 1 }

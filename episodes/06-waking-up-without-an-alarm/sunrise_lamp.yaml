@@ -1,0 +1,62 @@
+# Ideas, Unstuck · Part 6 — "Fifteen minutes of sunrise. Deep red, barely on, then slowly warm and bright."
+#
+# SCRIPT "Sunrise lamp"   (Scripts → ⋮ → Edit in YAML)   → script.sunrise_lamp
+# Needs: a colour lamp, a number helper for the duration (minutes), and something that tells you
+# "awake" (here: binary_sensor.bedroom_awake — e.g. from the phone's sleep detection).
+#
+# Lessons from the real setup:
+#
+# 1) Start really low: deep red at brightness 5. Anything brighter wakes you with a jolt.
+# 2) Brightness goes up with p² (slow at first, fast at the end), colour from red (hue 0)
+#    to warm white (hue 27, saturation 35). That looks like a sunrise, not like a dimmer.
+# 3) Send the first command a few times. Some lamps (Matter/Thread) miss the very first one.
+# 4) Awake in the middle? Stop and stay on a soft, warm light — never leave the lamp
+#    stuck on dark red.
+
+alias: Sunrise lamp
+mode: restart
+fields:
+  lamp:
+    description: The lamp that does the sunrise
+    example: light.bedroom_reading_lamp
+    required: true
+variables:
+  minutes: "{{ states('input_number.sunrise_minutes') | float(15) }}"
+  duration_s: "{{ minutes * 60 }}"
+  start_ts: "{{ as_timestamp(now()) }}"
+sequence:
+  - repeat:
+      count: 3
+      sequence:
+        - action: light.turn_on
+          target: { entity_id: "{{ lamp }}" }
+          data: { hs_color: [0, 100], brightness: 5, transition: 0 }
+          continue_on_error: true
+        - delay: 1
+  - repeat:
+      while:
+        - condition: template
+          value_template: "{{ as_timestamp(now()) - start_ts < duration_s }}"
+        - condition: state
+          entity_id: binary_sensor.bedroom_awake
+          state: "off"
+      sequence:
+        - variables:
+            p: "{{ [[(as_timestamp(now()) - start_ts) / duration_s, 0] | max, 1] | min }}"
+        - action: light.turn_on
+          target: { entity_id: "{{ lamp }}" }
+          data:
+            hs_color: ["{{ (27 * p) | round(1) }}", "{{ (100 - 65 * p) | round(1) }}"]
+            brightness: "{{ (1 + 254 * p * p) | int }}"
+            transition: 4
+          continue_on_error: true
+        - delay: 5
+  - if:
+      - condition: state
+        entity_id: binary_sensor.bedroom_awake
+        state: "on"
+    then:
+      # woke up during the sunrise: soft, warm, not too bright
+      - action: light.turn_on
+        target: { entity_id: "{{ lamp }}" }
+        data: { hs_color: [27, 35], brightness_pct: 30, transition: 2 }
