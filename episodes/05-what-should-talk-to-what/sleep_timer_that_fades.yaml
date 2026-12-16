@@ -1,0 +1,100 @@
+# Ideas, Unstuck · Part 5 — "Thirty-minute timer. In the last five, the volume goes down, step by step.
+#                            No click. … Light on: the timer stops, the story keeps going.
+#                            Light off again, and he gets thirty fresh minutes."
+#
+# TWO PARTS in one file — copy each into its own place:
+#   1) the SCRIPT  "Sleep timer that fades"   (Scripts → ⋮ → Edit in YAML)   → script.sleep_timer_that_fades
+#   2) the AUTOMATION "Sleep timer follows the light" (Automations → ⋮ → Edit in YAML)
+# Plus a TIMER helper (Settings → Devices & services → Helpers → Timer) for the room.
+#
+# Lessons from the real setup:
+#
+# 1) Fade, don't stop. Ten small steps every 30 seconds — falling asleep should never end with a click.
+#    When the timer ends, pause the speaker (a separate automation on "timer.finished", not shown).
+# 2) Start the script with script.turn_on. It runs for 30 minutes; whoever calls it must not wait.
+# 3) Every run remembers WHEN its timer should end. If the timer is restarted, the end changes,
+#    and the old run quietly gives up. That's how "thirty fresh minutes" works without two runs
+#    fighting over the volume.
+# 4) Light on means: he's awake again. Cancel the timer, let the story go on.
+#    Light off at night: start again from thirty.
+#
+# PLACEHOLDERS — replace them (including the brackets):
+#   [speaker_01]           the speaker in the kid's room                       (media_player.)
+#   [ceiling_light_01]     the ceiling light of that room                      (light.)
+#   [sleep_timer_01]       a timer helper for that room                        (timer.)
+#   [bedtime_from]         when the sleep timer may start, e.g. "20:00:00"
+
+# ---------- 1) SCRIPT ----------
+alias: Sleep timer that fades
+mode: parallel
+max: 4
+variables:
+  steps: 10
+  min_volume: 0.1
+sequence:
+  - action: timer.start
+    target:
+      entity_id: "[sleep_timer_01]"
+    data:
+      duration: "00:30:00"
+  - variables:
+      my_end: "{{ state_attr('[sleep_timer_01]', 'finishes_at') }}"
+  # 25 minutes of nothing — unless the timer is cancelled or restarted.
+  - wait_template: >-
+      {{ not is_state('[sleep_timer_01]', 'active')
+         or state_attr('[sleep_timer_01]', 'finishes_at') != my_end }}
+    timeout: "00:25:00"
+  # The last five minutes: ten small steps down.
+  - repeat:
+      count: "{{ steps }}"
+      sequence:
+        - condition: template      # still OUR timer? otherwise stop quietly
+          value_template: >-
+            {{ is_state('[sleep_timer_01]', 'active')
+               and state_attr('[sleep_timer_01]', 'finishes_at') == my_end }}
+        - variables:
+            vol: "{{ state_attr('[speaker_01]', 'volume_level') | float(0) }}"
+            new_vol: "{{ [vol - vol / (steps - repeat.index + 1), min_volume] | max }}"
+        - action: media_player.volume_set
+          target:
+            entity_id: "[speaker_01]"
+          data:
+            volume_level: "{{ new_vol }}"
+        - delay: "00:00:30"
+
+---
+# ---------- 2) AUTOMATION ----------
+alias: Sleep timer follows the light
+mode: queued
+triggers:
+  - trigger: state
+    entity_id: "[ceiling_light_01]"
+    to: ["on", "off"]
+conditions:
+  - condition: state
+    entity_id: "[speaker_01]"
+    state: playing
+actions:
+  - choose:
+      - conditions:                                  # light on → he's awake, story keeps going
+          - condition: state
+            entity_id: "[ceiling_light_01]"
+            state: "on"
+        sequence:
+          - action: timer.cancel
+            target:
+              entity_id: "[sleep_timer_01]"
+      - conditions:                                  # light off at bedtime → thirty fresh minutes
+          - condition: state
+            entity_id: "[ceiling_light_01]"
+            state: "off"
+          - condition: time
+            after: "[bedtime_from]"
+            before: "05:00:00"
+          - condition: state
+            entity_id: "[sleep_timer_01]"
+            state: idle
+        sequence:
+          - action: script.turn_on
+            target:
+              entity_id: script.sleep_timer_that_fades

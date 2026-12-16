@@ -54,4 +54,4 @@ Once things can talk to each other, the real question starts: **what should talk
 Lights that match the story, the volume by time of day, a sleep timer that fades out …
 
 ---
-← [Part 3](../03-the-first-chip/) · Next: Part 5 — What should talk to what? *(coming soon)*
+← [Part 3](../03-the-first-chip/) · Next: [Part 5 — What should talk to what?](../05-what-should-talk-to-what/)

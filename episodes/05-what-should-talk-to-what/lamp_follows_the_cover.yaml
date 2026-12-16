@@ -1,0 +1,71 @@
+# Ideas, Unstuck · Part 5 — "The code reads the cover, picks the strongest colours, and the lamp fades along."
+#
+# A SCRIPT (Settings → Automations & scenes → Scripts → ⋮ → Edit in YAML).
+# Call it right after a story starts (e.g. from the chip automation of Part 3/4):
+#   - action: script.turn_on
+#     target: { entity_id: script.lamp_follows_the_cover }
+#
+# Lessons from the real setup:
+#
+# 1) Ask the music service for the cover of the ALBUM, not the current track. Audio books often
+#    have one picture per chapter; the album cover is what the kid knows.
+# 2) If that fails, fall back to the picture the speaker already shows (entity_picture).
+# 3) Fade slowly (transition 30 s). A lamp that jumps is a disco, not a bedtime story.
+# 4) While the sleep timer runs, keep it dimmer. Bright colours keep kids awake.
+# 5) Native Hue: the first colour command switches the lamp on by itself. A separate "turn on"
+#    first made the lamp flash in its old colour.
+#
+# Needs the SpotifyPlus integration (HACS): https://github.com/thlucas1/homeassistantcomponent_spotifyplus
+#
+# PLACEHOLDERS — replace them (including the brackets):
+#   [spotifyplus_player]   your SpotifyPlus media player                       (media_player.)
+#   [speaker_01]           the speaker in the kid's room                       (media_player.)
+#   [lamp_01]              the colour lamp in the kid's room                   (light.)
+#   [now_playing_01]       text helper that holds the album URI being played   (input_text.)
+#   [sleep_timer_01]       the sleep timer of that room                        (timer.)
+
+alias: Lamp follows the cover
+mode: restart                 # a new story replaces the old colour loop
+variables:
+  album_uri: "{{ states('[now_playing_01]') }}"
+  album_id: "{{ album_uri.replace('/', ':').split(':')[-1] | trim }}"
+sequence:
+  - condition: template
+    value_template: "{{ 'album' in album_uri and album_id not in ['', 'unknown'] }}"
+  - action: spotifyplus.get_album
+    continue_on_error: true
+    data:
+      entity_id: "[spotifyplus_player]"
+      album_id: "{{ album_id }}"
+    response_variable: album
+  - variables:
+      cover: >-
+        {{ album.result.image_url
+           if album is defined and album.result is defined and album.result.image_url is defined
+           else state_attr('[speaker_01]', 'entity_picture') }}
+  - condition: template
+    value_template: "{{ cover not in [none, ''] }}"
+  - action: spotifyplus.get_image_vibrant_colors
+    continue_on_error: true
+    data:
+      entity_id: "[spotifyplus_player]"
+      image_source: "{{ cover }}"
+    response_variable: colors
+  - condition: template
+    value_template: "{{ colors is defined and colors.result is defined }}"
+  # Keep the colour while the story plays. Re-apply every 30 s, so the brightness can follow
+  # the sleep timer (dimmer as soon as it runs).
+  - repeat:
+      while:
+        - condition: state
+          entity_id: "[speaker_01]"
+          state: playing
+      sequence:
+        - action: light.turn_on
+          target:
+            entity_id: "[lamp_01]"
+          data:
+            rgb_color: "{{ colors.result.vibrant.rgb if colors.result.vibrant else colors.result.muted.rgb }}"
+            brightness_pct: "{{ 50 if is_state('[sleep_timer_01]', 'active') else 100 }}"
+            transition: 30
+        - delay: "00:00:30"

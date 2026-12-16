@@ -1,0 +1,56 @@
+# Ideas, Unstuck · Part 5 — "At night, the box gets quieter on its own. Day, evening, night.
+#                            On school nights, night starts earlier."
+#
+# AN AUTOMATION (Settings → Automations & scenes → ⋮ → Edit in YAML).
+# It never turns the volume UP. It only caps it: louder than allowed → back to the limit.
+#
+# Lessons from the real setup:
+#
+# 1) A cap, not a fixed value. If the kid turns it down, it stays down.
+# 2) Check on every change of the speaker (new story, someone turned the knob) AND when a new
+#    period starts (evening, night) — otherwise a story that started at 19:00 stays loud.
+# 3) "School night" is just a boolean: is tomorrow a holiday? (In my setup it comes from
+#    ha-deutsche-ferien: https://github.com/workFLOw42/ha-deutsche-ferien — any holiday sensor works.)
+# 4) Ceiling light on = someone is awake and busy in the room → no "night" volume, at most "evening".
+#
+# PLACEHOLDERS — replace them (including the brackets):
+#   [speaker_01]           the speaker in the kid's room                       (media_player.)
+#   [ceiling_light_01]     the ceiling light of that room                      (light.)
+#   [holiday_tomorrow]     on = no school tomorrow                             (binary_sensor. / input_boolean.)
+#   Times and volumes below are EXAMPLES — pick your own.
+
+alias: Volume by time of day
+mode: queued
+triggers:
+  - trigger: state
+    entity_id: "[speaker_01]"
+  - trigger: time
+    at: ["19:30:00", "21:00:00", "22:30:00"]     # evening · school night · holiday night
+  - trigger: state
+    entity_id: "[ceiling_light_01]"
+conditions:
+  - condition: state
+    entity_id: "[speaker_01]"
+    state: playing
+actions:
+  - variables:
+      now_h: "{{ now().hour + now().minute / 60 }}"
+      night_start: "{{ 22.5 if is_state('[holiday_tomorrow]', 'on') else 21.0 }}"
+      evening_start: 19.5
+      morning: 7.0
+      light_on: "{{ is_state('[ceiling_light_01]', 'on') }}"
+      period: >-
+        {% if (now_h >= night_start or now_h < morning) and not light_on %}night
+        {% elif now_h >= evening_start or now_h < morning %}evening
+        {% else %}day{% endif %}
+      limit: "{{ {'day': 0.45, 'evening': 0.30, 'night': 0.18}[period | trim] }}"
+      current: "{{ state_attr('[speaker_01]', 'volume_level') | float(0) }}"
+  - if:
+      - condition: template
+        value_template: "{{ current > limit + 0.01 }}"
+    then:
+      - action: media_player.volume_set
+        target:
+          entity_id: "[speaker_01]"
+        data:
+          volume_level: "{{ limit }}"
