@@ -34,6 +34,7 @@ that charge when the sun actually hits the window, kids helping to build their o
 | 4 | The randomizer | [▶️ watch](https://youtube.com/shorts/hEMkGTqF2ug) | [episodes/04](episodes/04-the-randomizer/) |
 | 5 | What should talk to what? | [▶️ watch](https://youtube.com/shorts/kW4SJDKNnuY) | [episodes/05](episodes/05-what-should-talk-to-what/) |
 | 6 | Waking up without an alarm | coming Dec 25 | [episodes/06](episodes/06-waking-up-without-an-alarm/) |
+| 7 | School, sorted | coming Dec 26 | [episodes/07](episodes/07-school-sorted/) |
 
 New parts every **Thursday, 6 pm CET**.
 

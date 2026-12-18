@@ -1,0 +1,73 @@
+# Ideas, Unstuck · Part 7 — "On school days, it checks the plan every fifteen minutes."
+#
+# AUTOMATION "Check the substitution plan"   (Automations → ⋮ → Edit in YAML)
+# Needs:
+#   - the DSB substitution plan integration (https://github.com/workFLOw42/DSB_Mobile_Api).
+#     It does NOT poll by itself — it fetches only when you call dsb_api.fetch_updates.
+#     That's on purpose: you decide when it's worth asking.
+#   - input_boolean.kid_no_school_today / input_boolean.kid_no_school_tomorrow
+#     (from the German school holidays integration: https://github.com/workFLOw42/ha-deutsche-ferien)
+#
+# Lessons from the real setup:
+#
+# 1) Ask often only when it matters: every 15 minutes on school days, from 6:45 until the last
+#    lesson ends. Nights, weekends and holidays stay quiet.
+# 2) One extra check in the afternoon and one in the evening (before the 7:35 pm alarm decision),
+#    because the plan for TOMORROW often appears in the afternoon.
+# 3) On the last day of the holidays, ask too — otherwise the first school day starts without a plan.
+# 4) After a restart, wait 30 seconds before the first fetch. Right after startup the
+#    integration isn't always ready yet.
+
+alias: Check the substitution plan
+mode: queued
+max: 2
+triggers:
+  - trigger: time_pattern
+    minutes: /15
+    id: periodic
+  - trigger: time
+    at: "15:30:00"
+    id: afternoon
+  - trigger: time
+    at: "19:20:00"
+    id: evening
+  - trigger: homeassistant
+    event: start
+    id: ha_start
+variables:
+  school_today: "{{ is_state('input_boolean.kid_no_school_today', 'off') and now().weekday() < 5 }}"
+  school_tomorrow: "{{ is_state('input_boolean.kid_no_school_tomorrow', 'off') }}"
+  # end of today's last lesson from the timetable (falls back to 14:00)
+  last_lesson_end: >-
+    {% set days = state_attr('sensor.substitution_plan', 'days') or {} %}
+    {% set schedule = (days.get(now().strftime('%Y-%m-%d')) or {}).get('schedule') or {} %}
+    {% set ns = namespace(latest='14:00') %}
+    {% for nr, info in schedule.items() if info is mapping and '-' in (info.get('uhrzeit') or '') %}
+      {% set end = info.uhrzeit.split('-')[1] | trim %}
+      {% if end > ns.latest %}{% set ns.latest = end %}{% endif %}
+    {% endfor %}
+    {{ ns.latest }}
+actions:
+  - choose:
+      - conditions:
+          - condition: trigger
+            id: ha_start
+        sequence:
+          - delay:
+              seconds: 30
+          - action: dsb_api.fetch_updates
+      - conditions:
+          - condition: trigger
+            id: periodic
+          - condition: template
+            value_template: >-
+              {{ school_today and '06:45' <= now().strftime('%H:%M') <= last_lesson_end | trim }}
+        sequence:
+          - action: dsb_api.fetch_updates
+      - conditions:
+          - condition: trigger
+            id: [afternoon, evening]
+          - condition: template
+            value_template: "{{ school_today or school_tomorrow }}"
+        sequence:
+          - action: dsb_api.fetch_updates

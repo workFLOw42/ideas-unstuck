@@ -1,0 +1,69 @@
+# Ideas, Unstuck · Part 7 — "Every evening at seven thirty-five, the code looks at tomorrow's first lesson."
+#
+# AUTOMATION "Alarm from the first lesson"   (Automations → ⋮ → Edit in YAML)
+# Needs:
+#   - the DSB substitution plan integration (https://github.com/workFLOw42/DSB_Mobile_Api):
+#     its plan sensor has an attribute `days` → { "2027-01-12": { "schedule": { "1": {"status": "entfall"}, … } } }
+#     ("entfall" = cancelled; the integration merges the timetable with the substitution plan)
+#   - input_boolean.kid_no_school_tomorrow — on for weekends, holidays, days off
+#     (we fill it from the German school holidays integration: https://github.com/workFLOw42/ha-deutsche-ferien)
+#   - input_datetime.kid_alarm (time only) + input_boolean.kid_alarm_on — your alarm uses these
+#   - the kid's phone in the Companion App (notify.mobile_app_kids_phone)
+#
+# Lessons from the real setup:
+#
+# 1) Decide in the EVENING, not in the morning. At 7:35 pm the plan for tomorrow is usually final,
+#    and the kid knows before going to bed. (A late change in the morning is rare — and the
+#    15-minute check in check_plan_on_school_days.yaml still catches it during the day.)
+# 2) Only the FIRST lessons matter for the alarm. 1st on → 6:45. 1st cancelled → 7:20.
+#    1st and 2nd cancelled → 8:15. Keep the rule that simple; a third step was never needed.
+# 3) "No school" is a real result, not an error: no alarm — and say so, with a party emoji. 🎉
+# 4) Build the message from what was really set. Ours once said "no alarm" next to an alarm
+#    that another rule had set later. Write the alarm first, then the message.
+
+alias: Alarm from the first lesson
+mode: single
+triggers:
+  - trigger: time
+    at: "19:35:00"
+variables:
+  tomorrow: "{{ (now() + timedelta(days=1)).strftime('%Y-%m-%d') }}"
+  school_tomorrow: "{{ is_state('input_boolean.kid_no_school_tomorrow', 'off') }}"
+  # 1 = starts with the 1st lesson, 2 = 1st cancelled, 3 = 1st and 2nd cancelled
+  first_lesson: >-
+    {% set days = state_attr('sensor.substitution_plan', 'days') or {} %}
+    {% set schedule = (days.get(tomorrow) or {}).get('schedule') or {} %}
+    {% set ns = namespace(off=[]) %}
+    {% for nr, info in schedule.items() if info is mapping and info.get('status') == 'entfall' %}
+      {% set ns.off = ns.off + [nr | string] %}
+    {% endfor %}
+    {% if '1' not in ns.off %}1{% elif '2' not in ns.off %}2{% else %}3{% endif %}
+  alarm_time: >-
+    {{ {1: '06:45:00', 2: '07:20:00', 3: '08:15:00'}[first_lesson | int] }}
+actions:
+  - if:
+      - condition: template
+        value_template: "{{ school_tomorrow }}"
+    then:
+      - action: input_datetime.set_datetime
+        target:
+          entity_id: input_datetime.kid_alarm
+        data:
+          time: "{{ alarm_time }}"
+      - action: input_boolean.turn_on
+        target:
+          entity_id: input_boolean.kid_alarm_on
+      - action: notify.mobile_app_kids_phone
+        data:
+          title: "⏰ Your alarm tomorrow"
+          message: >-
+            ⏰ {{ alarm_time[:5] }} –
+            {% if first_lesson | int == 1 %}1st lesson{% else %}school starts with lesson {{ first_lesson }}{% endif %}
+    else:
+      - action: input_boolean.turn_off
+        target:
+          entity_id: input_boolean.kid_alarm_on
+      - action: notify.mobile_app_kids_phone
+        data:
+          title: "⏰ Your alarm tomorrow"
+          message: "😴 No alarm – no school! 🎉"

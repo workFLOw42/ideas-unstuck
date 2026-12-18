@@ -65,4 +65,4 @@ Idea: human. Code: AI. Checked: human.
 Waking up on time is one thing. Knowing **when school actually starts** is another.
 
 ---
-← [Part 5](../05-what-should-talk-to-what/) · Next: Part 7 — School, sorted *(coming soon)*
+← [Part 5](../05-what-should-talk-to-what/) · Next: [Part 7 — School, sorted](../07-school-sorted/)
